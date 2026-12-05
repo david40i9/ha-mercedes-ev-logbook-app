@@ -51,7 +51,9 @@ const Auth = {
   tokens: store.get("tokens", null),
 
   login() {
-    const state = Math.random().toString(36).slice(2);
+    // Unguessable, so another site can't finish a login into this page. getRandomValues
+    // works over plain http on the home network too, unlike crypto.randomUUID.
+    const state = Array.from(crypto.getRandomValues(new Uint8Array(16)), (b) => b.toString(16).padStart(2, "0")).join("");
     store.set("state", state);
     const q = new URLSearchParams({ response_type: "code", client_id: APP_URL, redirect_uri: APP_URL, state });
     location.href = "/auth/authorize?" + q;

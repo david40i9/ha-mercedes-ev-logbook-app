@@ -19,11 +19,25 @@ The only other thing the page loads is OpenStreetMap map tiles for the route map
 
 ## Install
 
+This app isn't in the Marketplace's own list, so it's added from its link.
+
+**Home Assistant 2026.11 and later:**
+
+1. Go to **Settings → Marketplace**, select **Add from link** and enter
+   `https://github.com/david40i9/ha-mercedes-ev-logbook-app`. The first time, the Marketplace asks you
+   to connect GitHub (you approve it on GitHub; it only reads public information).
+2. Find **Mercedes EV Logbook web app** and select **Install**. Its setup opens straight away, with
+   nothing to fill in and no restart needed.
+
+<!-- ha-marketplace:exclude-start -->
+**Home Assistant 2026.10 and earlier, with HACS:**
+
 1. In HACS, open the menu (⋮) and choose **Custom repositories**. Add
    `https://github.com/david40i9/ha-mercedes-ev-logbook-app` with the type **Integration**.
 2. Find **Mercedes EV Logbook web app** in HACS, download it and restart Home Assistant.
 3. Go to **Settings → Devices & services → Add integration** and add
    **Mercedes EV Logbook web app**. There's nothing to fill in.
+<!-- ha-marketplace:exclude-end -->
 
 To remove it, delete the integration in Devices & services. The page stops working straight away.
 
