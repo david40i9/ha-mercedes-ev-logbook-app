@@ -5,3 +5,8 @@ updates:
     directory: /
     schedule:
       interval: monthly
+  # Keeps requirements_test.txt (the pinned Home Assistant test package) up to date.
+  - package-ecosystem: pip
+    directory: /
+    schedule:
+      interval: monthly
