@@ -19,6 +19,6 @@ jobs:
           want="${GITHUB_REF_NAME#v}"
           have=$(python3 -c "import json;print(json.load(open('custom_components/mb_logbook_app/manifest.json'))['version'])")
           [ "$want" = "$have" ] || { echo "Tag $GITHUB_REF_NAME but manifest says $have"; exit 1; }
-      - uses: softprops/action-gh-release@v2
+      - uses: softprops/action-gh-release@8a0cd651e5b2365bd640854a3fa5dfc70e4875f3 # v3.0.4
         with:
           generate_release_notes: true
