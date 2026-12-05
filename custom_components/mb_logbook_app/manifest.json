@@ -2,6 +2,7 @@
   "domain": "mb_logbook_app",
   "name": "Mercedes EV Logbook web app",
   "after_dependencies": ["mb_logbook"],
+  "categories": ["vehicles_transport.cars_evs"],
   "codeowners": ["@david40i9"],
   "config_flow": true,
   "dependencies": ["http"],
@@ -11,5 +12,5 @@
   "issue_tracker": "https://github.com/david40i9/ha-mercedes-ev-logbook-app/issues",
   "requirements": [],
   "single_config_entry": true,
-  "version": "0.3.0"
+  "version": "0.3.1"
 }
