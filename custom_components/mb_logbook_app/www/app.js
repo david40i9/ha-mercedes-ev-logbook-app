@@ -135,8 +135,14 @@ const Ha = {
             this.ws = null;
             this.ready = null;
           }
-          for (const p of this.pending.values()) p.reject(err);
-          this.pending.clear();
+          // Only this socket's requests: a late close of an old socket must
+          // not fail the requests already sent on a newer one.
+          for (const [id, p] of this.pending) {
+            if (p.ws === ws) {
+              this.pending.delete(id);
+              p.reject(err);
+            }
+          }
           reject(err);
         };
         const timer = setTimeout(() => {
@@ -178,17 +184,23 @@ const Ha = {
 
   async call(type, params = {}) {
     await this.connect();
+    const ws = this.ws;
+    if (!ws) throw new Error("Connection to Home Assistant lost");
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(() => {
         this.pending.delete(id);
+        // No answer usually means a dead connection: drop it so the next
+        // call opens a fresh one instead of waiting on the same socket.
+        if (this.ws === ws) this.close();
         reject(new Error("Home Assistant didn't answer"));
       }, 30000);
       this.pending.set(id, {
+        ws,
         resolve: (v) => { clearTimeout(timer); resolve(v); },
         reject: (e) => { clearTimeout(timer); reject(e); },
       });
-      this.ws.send(JSON.stringify({ id, type, ...params }));
+      ws.send(JSON.stringify({ id, type, ...params }));
     });
   },
 
