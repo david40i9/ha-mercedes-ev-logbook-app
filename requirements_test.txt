@@ -1,3 +1,5 @@
 # Test dependencies (Python 3.14), the same pins as the logbook integration.
 pytest-homeassistant-custom-component==0.13.375
 ruff==0.17.6
+# habluetooth 10 dropped recover_adapter, which the test plugin above still patches.
+habluetooth<10
