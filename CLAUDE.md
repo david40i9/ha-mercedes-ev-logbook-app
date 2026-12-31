@@ -37,6 +37,11 @@ main integration to carry it.
   sent trip asks first (`changeTripLabel`). Home's "Business not yet sent" line only appears once
   some trip in the year has a tick. An older integration answers `unknown_command`, shown as
   "Update the EV Logbook integration…".
+- Audit fixes (0.3.3): missed trips (`gap`) show "missed · by HH:MM" and the reason, with no Time tile;
+  the park tile is "Parked before"; `ask()`'s Cancel is `type="button"` so Enter saves; token
+  requests time out after 15 s; each `touchstart` clears the last hold, and a fired hold cancels its
+  `touchend`; sheets are `role="dialog"`, Escape closes a sheet or the trip page, trip rows take
+  Tab and Enter; tiles shrink under 360 px.
 
 ## Testing
 

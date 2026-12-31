@@ -71,7 +71,14 @@ const Auth = {
   },
 
   async token(params) {
-    const r = await fetch("/auth/token", { method: "POST", body: new URLSearchParams(params) });
+    let r;
+    try {
+      // A Home Assistant that hangs would otherwise leave the page grey for good.
+      r = await fetch("/auth/token", { method: "POST", body: new URLSearchParams(params), signal: AbortSignal.timeout(15000) });
+    } catch (err) {
+      if (err?.name === "TimeoutError" || err?.name === "AbortError") throw new Error("Home Assistant didn't answer the sign-in. Please try again.");
+      throw new Error("Couldn't reach Home Assistant");
+    }
     if (!r.ok) {
       if (r.status === 400 || r.status === 401 || r.status === 403) {
         this.clear();
@@ -102,7 +109,11 @@ const Auth = {
     this.clear();
     if (refresh) {
       try {
-        await fetch("/auth/token", { method: "POST", body: new URLSearchParams({ action: "revoke", token: refresh }) });
+        await fetch("/auth/token", {
+          method: "POST",
+          body: new URLSearchParams({ action: "revoke", token: refresh }),
+          signal: AbortSignal.timeout(15000),
+        });
       } catch {
         /* signed out here anyway */
       }
@@ -698,10 +709,12 @@ window.addEventListener("popstate", () => closeTrip(true));
 // ---------------------------------------------------------------- sheet (pick from a list)
 
 let sheetActions = [];
+let sheetReturn = null;
 /** A bottom sheet: [options] are { text, note?, danger?, run }. */
 function sheet(title, options) {
   sheetActions = options.map((o) => o.run);
-  document.getElementById("sheet").innerHTML = `<div class="scrim" data-act="sheet-close"><div class="sheet">
+  if (!sheetReturn) sheetReturn = document.activeElement;
+  document.getElementById("sheet").innerHTML = `<div class="scrim" data-act="sheet-close"><div class="sheet" role="dialog" aria-modal="true" aria-label="${esc(title || "Choose")}">
     ${title ? `<div class="title">${esc(title)}</div>` : ""}
     ${options
       .map(
@@ -713,11 +726,16 @@ function sheet(title, options) {
       .join("")}
     <button data-act="sheet-close" class="dim">Cancel</button>
   </div></div>`;
+  // Keyboard users land in the sheet; a tap doesn't show a focus ring.
+  document.querySelector("#sheet .sheet button")?.focus({ preventScroll: true });
 }
 
 function closeSheet() {
   document.getElementById("sheet").innerHTML = "";
   sheetActions = [];
+  const back = sheetReturn;
+  sheetReturn = null;
+  if (back?.isConnected) back.focus({ preventScroll: true });
 }
 
 function typeSheet(trip) {
@@ -751,7 +769,7 @@ function ask({ title, text = "", ok = "OK", danger = false, input = null }) {
       ${text ? `<p>${esc(text)}</p>` : ""}
       ${input ? `<input type="text" maxlength="30" placeholder="${esc(input)}" aria-label="${esc(input)}" autocapitalize="words" enterkeyhint="done">` : ""}
       <div class="buttons">
-        <button class="btn" value="no" type="submit" formnovalidate>Cancel</button>
+        <button class="btn" value="no" type="button" data-cancel>Cancel</button>
         <button class="btn ${danger ? "danger solid" : "primary"}" value="yes" type="submit">${esc(ok)}</button>
       </div>
     </form>`;
@@ -763,6 +781,8 @@ function ask({ title, text = "", ok = "OK", danger = false, input = null }) {
       d.remove();
       resolve(input ? (yes && typed ? typed : null) : yes);
     });
+    // Cancel is a plain button (not a submit), so Enter or Done in the box saves.
+    d.querySelector("[data-cancel]").addEventListener("click", () => d.close("no"));
     // A tap on the dimmed page behind the box cancels, as on the sheets.
     d.addEventListener("click", (ev) => ev.target === d && d.close("no"));
     d.showModal();
@@ -862,6 +882,10 @@ let hold = null;
 document.addEventListener(
   "touchstart",
   (ev) => {
+    // A new touch always starts afresh: if the browser sent no click after the last
+    // hold, its flag must not swallow this tap (on the sheet, say).
+    if (hold) clearTimeout(hold.timer);
+    hold = null;
     const row = ev.target.closest("[data-hold]");
     if (!row) return;
     const t = ev.touches[0];
@@ -888,7 +912,12 @@ document.addEventListener(
   },
   { passive: true },
 );
-document.addEventListener("touchend", () => hold && clearTimeout(hold.timer), { passive: true });
+document.addEventListener("touchend", (ev) => {
+  if (!hold) return;
+  clearTimeout(hold.timer);
+  // The hold opened the sheet: stop the browser turning this touch into a click.
+  if (hold.fired && ev.cancelable) ev.preventDefault();
+});
 document.addEventListener("contextmenu", (ev) => {
   // Right-click on a computer does the same as a hold.
   const row = ev.target.closest("[data-hold]");
@@ -908,6 +937,22 @@ document.addEventListener("click", (ev) => {
   const el = ev.target.closest("[data-act]");
   if (!el || el.disabled) return;
   ACTIONS[el.dataset.act]?.(el, ev);
+});
+
+document.addEventListener("keydown", (ev) => {
+  if (document.querySelector("dialog[open]")) return; // the question box handles its own keys
+  if (ev.key === "Escape") {
+    if (sheetActions.length) closeSheet();
+    else if (S.openTrip) closeTrip();
+    else return;
+    ev.preventDefault();
+    return;
+  }
+  // Trip rows aren't buttons, so Enter or Space opens them here.
+  if ((ev.key === "Enter" || ev.key === " ") && ev.target.matches?.("div[data-act]")) {
+    ev.preventDefault();
+    ACTIONS[ev.target.dataset.act]?.(ev.target, ev);
+  }
 });
 
 // Back after a while away: the figures may have moved on.
@@ -1147,10 +1192,10 @@ function tripsView(all) {
 }
 
 function tripRow(t, f) {
-  return `<div class="trip" data-act="trip" data-arg="${t.id}" data-hold="${t.id}">
+  return `<div class="trip" data-act="trip" data-arg="${t.id}" data-hold="${t.id}" role="button" tabindex="0">
     <div class="grow">
       <div class="one">${esc(place(t.start_place))} → ${esc(place(t.end_place))}</div>
-      <div class="dim small">${time(t.start_ts)}–${time(t.end_ts)}${t.expensed_ts ? `<span class="sent">${icon("check")}sent</span>` : ""}</div>
+      <div class="dim small">${t.gap ? `<span class="missed">missed</span> · by ${time(t.end_ts)}` : `${time(t.start_ts)}–${time(t.end_ts)}`}${t.expensed_ts ? `<span class="sent">${icon("check")}sent</span>` : ""}</div>
     </div>
     <div class="end">
       <span class="bold">${esc(f.distU(t.distance_km || 0, 1))}</span>
@@ -1343,19 +1388,24 @@ function tripBody(t) {
     .join("");
   const figures = [
     tile("Distance", f.distU(t.distance_km || 0, 1)),
-    tile("Time", duration(t.end_ts - t.start_ts)),
+    t.gap ? null : tile("Time", duration(t.end_ts - t.start_ts)),
     tile("Battery", `${pct(t.soc_start)} → ${pct(t.soc_end)}`),
     tile("Range", t.range_start_km != null && t.range_end_km != null ? `${f.dist(t.range_start_km)} → ${f.distU(t.range_end_km)}` : "–"),
     tile("Outside", t.temp_c != null ? `${t.temp_c.toFixed(0)} °C` : "–"),
     tile(
-      "Parked after",
+      "Parked before",
       t.park_hours != null ? hours(t.park_hours) : "–",
       t.park_charged ? "charged" : t.park_soc_drop != null ? `−${t.park_soc_drop.toFixed(0)}%` : null,
     ),
-  ];
+  ].filter(Boolean);
   return `${placeLine("From", t.start_place, t.start_lat, t.start_lon)}
     ${placeLine("To", t.end_place, t.end_lat, t.end_lon)}
-    <div class="dim">${esc(day(t.start_ts))}  ${time(t.start_ts)}–${time(t.end_ts)}</div>
+    ${
+      t.gap
+        ? `<div class="dim">${esc(day(t.end_ts))}  by ${time(t.end_ts)}</div>
+    <div class="missed-why">Missed while Home Assistant wasn't watching. The distance is from the odometer, the drive was some time between ${time(t.start_ts)} and ${time(t.end_ts)}, and there's no route. It may be more than one drive.</div>`
+        : `<div class="dim">${esc(day(t.start_ts))}  ${time(t.start_ts)}–${time(t.end_ts)}</div>`
+    }
     <h3>Type</h3>
     ${t.label_auto && t.label ? `<div class="dim small">${esc(t.label)} comes from the place's default. Pick one to set it for this trip.</div>` : ""}
     <div class="scrollrow">${chips}

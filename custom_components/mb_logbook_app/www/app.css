@@ -89,6 +89,15 @@ nav.tabs .pill { padding: 2px 18px; border-radius: 14px; display: flex; }
 .tiles.three .tile .v { font-size: 17px; }
 .tile .n { font-size: 11px; color: var(--silver-dim); letter-spacing: .5px; min-height: 1.35em; }
 .tile > div { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* Small screens (or large text): smaller figures so "£1,234.56" and "Range at 100%" fit. */
+@media (max-width: 360px) {
+  .tile { padding: 10px; }
+  .tile .k { font-size: 11px; letter-spacing: .2px; }
+  .tile .v { font-size: 18px; }
+  .tiles.three .tile .v { font-size: 15px; }
+  .tiles.three .tile:last-child:nth-child(3) { grid-column: span 2; }
+  .tiles.three { grid-template-columns: 1fr 1fr; }
+}
 
 .section { border-bottom: 1px solid var(--divider); padding-bottom: 8px; margin-top: 8px; }
 .section > .head {
@@ -175,6 +184,9 @@ nav.tabs .pill { padding: 2px 18px; border-radius: 14px; display: flex; }
   -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; cursor: pointer;
 }
 .trip:active { background: var(--graphite); }
+.trip:focus-visible, .sheet button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.trip .missed { color: var(--warn); font-weight: 600; }
+.missed-why { color: var(--warn); font-size: 14px; margin-top: 4px; }
 .trip .end { text-align: right; display: flex; flex-direction: column; align-items: flex-end; gap: 2px; }
 
 /* ----- charging ----- */
